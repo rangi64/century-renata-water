@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Century Renata – Water Quality Log</title>
+
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#14212b;--muted:#566774;--line:#dbe3e9;--accent:#0a6ea8;--accent-ink:#fff;
+--ok:#17663d;--okbg:#e1f3e8;--watch:#7a5200;--watchbg:#fff0c2;--alert:#a4201a;--alertbg:#fde2df;--band:#17663d22}
+@media(prefers-color-scheme:dark){:root{--bg:#0e151b;--card:#162029;--ink:#e8eff4;--muted:#9fb1bd;--line:#2a3a46;--accent:#5bb6ec;--accent-ink:#06202f;
+--ok:#6fdc9b;--okbg:#13301f;--watch:#f2c54f;--watchbg:#3a2f0c;--alert:#ff9088;--alertbg:#3e1a17;--band:#6fdc9b22}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:1.35rem;margin:6px 0 2px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+h2{font-size:1.02rem;margin:0 0 10px}
+.banner{border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:.93rem}
+.banner.ok{background:var(--okbg);color:var(--ok)}.banner.watch{background:var(--watchbg);color:var(--watch)}
+.banner.alert{background:var(--alertbg);color:var(--alert)}.banner.none{background:var(--bg);color:var(--muted);border:1px dashed var(--line)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.tile .n{font-size:.8rem;color:var(--muted)}.tile .v{font-size:1.6rem;font-weight:650;line-height:1.2}
+.tile .u{font-size:.72rem;color:var(--muted);min-height:1.1em}
+.chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.76rem;font-weight:600;margin-top:4px}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.watch{background:var(--watchbg);color:var(--watch)}.chip.alert{background:var(--alertbg);color:var(--alert)}
+.meta{color:var(--muted);font-size:.85rem;margin-top:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.seg button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.88rem;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:.82rem;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.78rem}
+td.num{font-variant-numeric:tabular-nums}
+.rem{display:block;color:var(--muted);font-size:.78rem}
+.tablewrap{overflow-x:auto}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 3px}
+input,select,textarea{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;margin-top:12px}
+button.link{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:2px 0;text-decoration:underline}
+button.del{background:none;border:0;color:var(--alert);cursor:pointer;font-size:.8rem}
+.msg{margin-top:10px;font-size:.9rem}.msg.err{color:var(--alert)}.msg.good{color:var(--ok)}
+.hint{color:var(--muted);font-size:.8rem;margin-top:6px}
+[hidden]{display:none!important}
+@media(max-width:420px){.tile .v{font-size:1.35rem}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💧 Century Renata – Water Quality</h1>
+  <p class="sub">Daily pH, TDS and hardness readings for the water softener, logged by our technician.</p>
+
+  <section class="card" aria-live="polite">
+    <h2>Latest – water after softener</h2>
+    <div id="banner" class="banner none">Loading readings…</div>
+    <div class="tiles" id="tiles"></div>
+    <div class="meta" id="latestMeta"></div>
+    <div class="meta" id="beforeMeta"></div>
+  </section>
+
+  <section class="card">
+    <h2>Trend</h2>
+    <div class="seg" id="paramSeg" role="group" aria-label="Parameter">
+      <button data-p="ph" aria-pressed="true">pH</button>
+      <button data-p="tds" aria-pressed="false">TDS</button>
+      <button data-p="hardness" aria-pressed="false">Hardness</button>
+    </div>
+    <div class="seg" id="daysSeg" role="group" aria-label="Period">
+      <button data-d="7" aria-pressed="false">7 days</button>
+      <button data-d="30" aria-pressed="true">30 days</button>
+      <button data-d="90" aria-pressed="false">90 days</button>
+    </div>
+    <div id="chart" role="img" aria-label="Trend chart"></div>
+    <div class="legend"><span><i style="border-color:var(--accent)"></i>After softener</span><span><i style="border-color:var(--muted);border-top-style:dashed"></i>Before softener</span><span><i style="border-color:var(--ok);opacity:.45"></i>Target range</span></div>
+    <div class="hint" id="rangeHint"></div>
+  </section>
+
+  <section class="card">
+    <h2>Recent readings</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th>Sample</th><th>pH</th><th>TDS</th><th>Hardness</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button class="link" id="moreBtn" hidden>Show more</button>
+    <div class="hint">TDS and hardness in mg/L (ppm). Hardness is total hardness as CaCO₃.</div>
+  </section>
+
+  <section class="card" id="techCard">
+    <h2>Technician</h2>
+    <div id="loginBox" hidden>
+      <label for="pw">Technician password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <button class="primary" id="loginBtn">Log in</button>
+      <div class="msg" id="loginMsg"></div>
+    </div>
+    <form id="form" hidden>
+      <div class="grid2">
+        <div><label for="fDate">Date</label><input id="fDate" type="date" required></div>
+        <div><label for="fPoint">Sample taken</label>
+          <select id="fPoint"><option value="after">After softener</option><option value="before">Before softener</option></select></div>
+      </div>
+      <div class="grid3">
+        <div><label for="fPh">pH</label><input id="fPh" type="number" step="0.01" min="0" max="14" inputmode="decimal" required></div>
+        <div><label for="fTds">TDS (mg/L)</label><input id="fTds" type="number" step="1" min="0" max="20000" inputmode="numeric" required></div>
+        <div><label for="fHard">Hardness (mg/L)</label><input id="fHard" type="number" step="1" min="0" max="5000" inputmode="numeric" required></div>
+      </div>
+      <label for="fBy">Tested by</label><input id="fBy" type="text" maxlength="60" autocomplete="name">
+      <label for="fRem">Remarks (optional – e.g. regeneration done, salt refilled)</label><textarea id="fRem" rows="2" maxlength="300"></textarea>
+      <button class="primary" type="submit">Save reading</button>
+      <button class="link" type="button" id="logoutBtn" hidden>Log out</button>
+      <div class="msg" id="formMsg"></div>
+      <div class="hint">Saving again for the same date and sample replaces the earlier entry, so mistakes can be corrected.</div>
+    </form>
+    <div id="techNote" class="hint"></div>
+  </section>
+</div>
+
+<script>
+var Store=(function(){
+  var key='',cb=null;
+  try{key=sessionStorage.getItem('wq_key')||''}catch(e){}
+  function refresh(){
+    fetch('api/readings',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('x');return r.json()})
+      .then(function(l){cb(l)}).catch(function(){cb(null,'Could not load readings. Please check your connection and refresh.')});
+  }
+  function hdrs(){return {'Content-Type':'application/json','X-Tech-Key':key}}
+  function check(r){
+    if(r.status===401){key='';try{sessionStorage.removeItem('wq_key')}catch(e){}throw new Error('Session expired. Please log in again.')}
+    if(r.status===429)throw new Error('Too many attempts. Please try again in a few minutes.');
+    return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j});
+  }
+  return {
+    needsLogin:true,
+    note:'Only the society technician can add readings.',
+    init:function(f){cb=f;refresh();setInterval(refresh,120000)},
+    afterChange:refresh,
+    canWriteNow:function(){return !!key},
+    login:function(pw){
+      return fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(function(r){
+        if(r.status===429)throw new Error('Too many attempts. Please try again in a few minutes.');
+        if(r.ok){key=pw;try{sessionStorage.setItem('wq_key',pw)}catch(e){}return true}
+        return false});
+    },
+    logout:function(){key='';try{sessionStorage.removeItem('wq_key')}catch(e){}},
+    save:function(r){return fetch('api/readings',{method:'POST',headers:hdrs(),body:JSON.stringify(r)}).then(check)},
+    remove:function(id){return fetch('api/readings/'+encodeURIComponent(id),{method:'DELETE',headers:hdrs()}).then(check)}
+  };
+})();
+
+
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+/* ---- Editable limits (defaults follow typical Indian drinking-water guidance, IS 10500; confirm with your water consultant) ---- */
+var LIMITS={
+  ph:{name:'pH',unit:'',dec:2,band:[6.5,8.5],status:function(v){return v>=6.5&&v<=8.5?'ok':(v>=6&&v<=9?'watch':'alert')},rule:'Target pH 6.5 – 8.5'},
+  tds:{name:'TDS',unit:'mg/L',dec:0,band:[20,30],status:function(v){return v>=50?'alert':(v>=20&&v<=30?'ok':'watch')},rule:'Softener target: TDS 20 – 30 mg/L (action at 50 and above)'},
+  hardness:{name:'Hardness',unit:'mg/L',dec:0,band:[0,75],status:function(v){return v<=75?'ok':(v<=200?'watch':'alert')},rule:'Softener target: hardness up to 75 mg/L'}
+};
+var STATUS_TXT={ok:'✓ Good',watch:'! Watch',alert:'✕ Action needed'};
+var RANK={ok:0,watch:1,alert:2};
+var state={readings:[],param:'ph',days:30,shown:15,loaded:false,canWrite:false};
+
+function pad(n){return String(n).padStart(2,'0')}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function fmtDate(s){var d=new Date(s+'T00:00:00');return d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function fmtShort(t){return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})}
+function fmtVal(p,v){return v==null||isNaN(v)?'–':Number(v).toFixed(LIMITS[p].dec)}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function sorted(){return state.readings.slice().sort(function(a,b){return a.date===b.date?(a.point<b.point?-1:1):(a.date<b.date?1:-1)})}
+function latest(point){var s=sorted();for(var i=0;i<s.length;i++)if(s[i].point===point)return s[i];return null}
+
+function renderLatest(){
+  var tiles=$('#tiles');tiles.textContent='';
+  var r=latest('after'),b=$('#banner');
+  if(!state.loaded){return}
+  if(!r){b.className='banner none';b.textContent='No readings have been logged yet.';$('#latestMeta').textContent='';$('#beforeMeta').textContent='';return}
+  var worst='ok';
+  ['ph','tds','hardness'].forEach(function(p){
+    var st=LIMITS[p].status(r[p]);if(RANK[st]>RANK[worst])worst=st;
+    var t=el('div','tile');t.appendChild(el('div','n',LIMITS[p].name));t.appendChild(el('div','v',fmtVal(p,r[p])));
+    t.appendChild(el('div','u',LIMITS[p].unit));t.appendChild(el('span','chip '+st,STATUS_TXT[st]));tiles.appendChild(t);
+  });
+  var msg={ok:'Water after the softener is within target on the latest reading.',watch:'Some readings are slightly outside target – the technician is keeping watch.',alert:'A reading is outside the safe target range – please inform the management office.'}[worst];
+  b.className='banner '+worst;b.textContent=msg;
+  var stale=r.date<todayStr();
+  $('#latestMeta').textContent='Tested '+fmtDate(r.date)+(r.by?' by '+r.by:'')+(stale?' · no reading logged yet today':'')+(r.remarks?' · '+r.remarks:'');
+  var bf=latest('before');
+  $('#beforeMeta').textContent=bf?('Before softener ('+fmtDate(bf.date)+'): pH '+fmtVal('ph',bf.ph)+' · TDS '+fmtVal('tds',bf.tds)+' · Hardness '+fmtVal('hardness',bf.hardness)):'';
+}
+
+function renderChart(){
+  var p=state.param,L=LIMITS[p],days=state.days;
+  var t1=new Date();t1.setHours(0,0,0,0);t1=t1.getTime();
+  var t0=t1-(days-1)*86400000;
+  var ser={after:[],before:[]};
+  state.readings.forEach(function(r){
+    var t=new Date(r.date+'T00:00:00').getTime();
+    if(t>=t0&&t<=t1&&r[p]!=null&&ser[r.point])ser[r.point].push({t:t,v:+r[p]});
+  });
+  ['after','before'].forEach(function(k){ser[k].sort(function(a,b){return a.t-b.t})});
+  var all=ser.after.concat(ser.before).map(function(x){return x.v}).concat(L.band);
+  var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);
+  if(p==='ph'){lo=Math.min(lo,6);hi=Math.max(hi,9)}else{lo=0}
+  hi=hi+(hi-lo)*0.1;if(hi===lo)hi=lo+1;
+  var W=640,H=260,m={l:58,r:16,t:14,b:36};
+  function X(t){return m.l+(t1===t0?0.5:(t-t0)/(t1-t0))*(W-m.l-m.r)}
+  function Y(v){return m.t+(1-(v-lo)/(hi-lo))*(H-m.t-m.b)}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="17">';
+  s+='<rect x="'+m.l+'" y="'+Y(L.band[1]).toFixed(1)+'" width="'+(W-m.l-m.r)+'" height="'+Math.max(0,Y(L.band[0])-Y(L.band[1])).toFixed(1)+'" fill="var(--band)"/>';
+  for(var i=0;i<=4;i++){
+    var v=lo+(hi-lo)*i/4,y=Y(v).toFixed(1);
+    s+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/>';
+    s+='<text x="'+(m.l-6)+'" y="'+(+y+4)+'" text-anchor="end" fill="var(--muted)">'+(p==='ph'?v.toFixed(1):Math.round(v))+'</text>';
+  }
+  for(var j=0;j<=3;j++){
+    var tt=t0+(t1-t0)*j/3;
+    s+='<text x="'+X(tt).toFixed(1)+'" y="'+(H-10)+'" text-anchor="'+(j===0?'start':j===3?'end':'middle')+'" fill="var(--muted)">'+fmtShort(tt)+'</text>';
+  }
+  function line(a,color,dash){
+    if(!a.length)return '';
+    var d=a.map(function(pt,k){return (k?'L':'M')+X(pt.t).toFixed(1)+' '+Y(pt.v).toFixed(1)}).join(' ');
+    var o='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="3"'+(dash?' stroke-dasharray="5 4"':'')+' stroke-linejoin="round"/>';
+    a.forEach(function(pt){o+='<circle cx="'+X(pt.t).toFixed(1)+'" cy="'+Y(pt.v).toFixed(1)+'" r="4.5" fill="'+color+'"><title>'+fmtShort(pt.t)+': '+fmtVal(p,pt.v)+' '+L.unit+'</title></circle>'});
+    return o;
+  }
+  s+=line(ser.before,'var(--muted)',true)+line(ser.after,'var(--accent)',false);
+  if(!ser.after.length&&!ser.before.length)s+='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" fill="var(--muted)" font-size="18">No readings in this period</text>';
+  s+='</svg>';
+  $('#chart').innerHTML=s;
+  $('#chart').setAttribute('aria-label',L.name+' trend over the last '+days+' days');
+  $('#rangeHint').textContent=L.rule+' (shaded band).';
+}
+
+function renderRows(){
+  var tb=$('#rows');tb.textContent='';
+  var s=sorted(),n=Math.min(s.length,state.shown);
+  if(!s.length){var tr=el('tr');var td=el('td','',state.loaded?'No readings yet.':'Loading…');td.colSpan=6;tr.appendChild(td);tb.appendChild(tr)}
+  for(var i=0;i<n;i++){
+    (function(r){
+      var tr=el('tr');
+      var d=el('td','',fmtDate(r.date));if(r.remarks||r.by){d.appendChild(el('span','rem',[r.by,r.remarks].filter(Boolean).join(' · ')))}
+      tr.appendChild(d);tr.appendChild(el('td','',r.point==='after'?'After':'Before'));
+      ['ph','tds','hardness'].forEach(function(p){
+        var td=el('td','num',fmtVal(p,r[p]));
+        if(r.point==='after'&&LIMITS[p].status(r[p])!=='ok'){td.appendChild(document.createTextNode(' '+(LIMITS[p].status(r[p])==='alert'?'✕':'!')))}
+        tr.appendChild(td)});
+      var a=el('td');
+      if(state.canWrite){var x=el('button','del','Delete');x.type='button';x.onclick=function(){if(confirm('Delete this reading?'))Store.remove(r.id).then(function(){if(Store.afterChange)Store.afterChange()}).catch(function(e){$('#formMsg').className='msg err';$('#formMsg').textContent=String(e&&e.message||e)})};a.appendChild(x)}
+      tr.appendChild(a);tb.appendChild(tr);
+    })(s[i]);
+  }
+  $('#moreBtn').hidden=s.length<=state.shown;
+}
+
+function renderAll(){renderLatest();renderChart();renderRows();renderTech()}
+
+function renderTech(){
+  var needLogin=Store.needsLogin&&!state.canWrite;
+  $('#loginBox').hidden=!needLogin;
+  $('#form').hidden=needLogin;
+  $('#logoutBtn').hidden=!(Store.needsLogin&&state.canWrite);
+  $('#techNote').textContent=Store.note||'';
+}
+
+/* ---- events ---- */
+$('#paramSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;state.param=b.dataset.p;
+  [].forEach.call($('#paramSeg').children,function(x){x.setAttribute('aria-pressed',x===b)});renderChart()});
+$('#daysSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;state.days=+b.dataset.d;
+  [].forEach.call($('#daysSeg').children,function(x){x.setAttribute('aria-pressed',x===b)});renderChart()});
+$('#moreBtn').onclick=function(){state.shown+=15;renderRows()};
+$('#fDate').value=todayStr();
+try{$('#fBy').value=localStorage.getItem('wq_by')||''}catch(e){}
+
+$('#loginBtn').onclick=function(){
+  var m=$('#loginMsg');m.className='msg';m.textContent='Checking…';
+  Store.login($('#pw').value).then(function(ok){
+    if(ok){state.canWrite=true;$('#pw').value='';m.textContent='';renderAll()}
+    else{m.className='msg err';m.textContent='Incorrect password.'}
+  }).catch(function(e){m.className='msg err';m.textContent=String(e&&e.message||e)});
+};
+$('#pw').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#loginBtn').click()}});
+$('#logoutBtn').onclick=function(){Store.logout();state.canWrite=false;renderAll()};
+
+$('#form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var m=$('#formMsg');m.className='msg';m.textContent='';
+  var ph=parseFloat($('#fPh').value),tds=parseFloat($('#fTds').value),hd=parseFloat($('#fHard').value),date=$('#fDate').value,point=$('#fPoint').value;
+  if(!date||isNaN(ph)||isNaN(tds)||isNaN(hd)){m.className='msg err';m.textContent='Please fill date, pH, TDS and hardness.';return}
+  if(ph<0||ph>14){m.className='msg err';m.textContent='pH must be between 0 and 14.';return}
+  if(date>todayStr()){m.className='msg err';m.textContent='Date cannot be in the future.';return}
+  var r={id:date+'_'+point,date:date,point:point,ph:ph,tds:tds,hardness:hd,by:$('#fBy').value.trim(),remarks:$('#fRem').value.trim(),ts:new Date().toISOString()};
+  try{localStorage.setItem('wq_by',r.by)}catch(e){}
+  m.textContent='Saving…';
+  Store.save(r).then(function(){
+    m.className='msg good';m.textContent='Saved for '+fmtDate(date)+' ('+(point==='after'?'after':'before')+' softener).';
+    $('#fPh').value='';$('#fTds').value='';$('#fHard').value='';$('#fRem').value='';
+    if(Store.afterChange)Store.afterChange();
+  }).catch(function(err){m.className='msg err';m.textContent=String(err&&err.message||err)});
+});
+
+/* ---- start ---- */
+Store.init(function(list,err){
+  if(err){$('#banner').className='banner none';$('#banner').textContent=err;return}
+  state.loaded=true;state.readings=list;
+  if(Store.canWriteNow)state.canWrite=Store.canWriteNow();
+  renderAll();
+});
+renderTech();renderRows();
+})();
+</script>
+</body>
+</html>
