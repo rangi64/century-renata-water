@@ -93,11 +93,25 @@ button.del{background:none;border:0;color:var(--alert);cursor:pointer;font-size:
     <div class="hint">TDS and hardness in mg/L (ppm). Hardness is total hardness as CaCO₃.</div>
   </section>
 
+  <section class="card" id="mgrCard" hidden>
+    <h2>Manage technicians</h2>
+    <div id="techList" class="hint">Loading…</div>
+    <div class="grid2">
+      <div><label for="tName">Technician name</label><input id="tName" type="text" maxlength="40"></div>
+      <div><label for="tPin">PIN (4–8 digits)</label><input id="tPin" type="text" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+    </div>
+    <button class="primary" id="addTechBtn" type="button">Add technician</button>
+    <div class="msg" id="mgrMsg"></div>
+    <div class="hint">To change a PIN, add the same name again with the new PIN.</div>
+  </section>
+
   <section class="card" id="techCard">
-    <h2>Technician</h2>
+    <h2 id="techTitle">Manager / Technician login</h2>
     <div id="loginBox" hidden>
-      <label for="pw">Technician password</label>
-      <input id="pw" type="password" autocomplete="current-password">
+      <label for="lname">Name (technicians only – managers leave blank)</label>
+      <input id="lname" type="text" maxlength="40" autocomplete="username">
+      <label for="pw">PIN</label>
+      <input id="pw" type="password" inputmode="numeric" autocomplete="current-password">
       <button class="primary" id="loginBtn">Log in</button>
       <div class="msg" id="loginMsg"></div>
     </div>
@@ -112,10 +126,11 @@ button.del{background:none;border:0;color:var(--alert);cursor:pointer;font-size:
         <div><label for="fTds">TDS (mg/L)</label><input id="fTds" type="number" step="1" min="0" max="20000" inputmode="numeric" required></div>
         <div><label for="fHard">Hardness (mg/L)</label><input id="fHard" type="number" step="1" min="0" max="5000" inputmode="numeric" required></div>
       </div>
-      <label for="fBy">Tested by</label><input id="fBy" type="text" maxlength="60" autocomplete="name">
+      <div id="byBox"><label for="fBy">Tested by</label><input id="fBy" type="text" maxlength="60" autocomplete="name"></div>
       <label for="fRem">Remarks (optional – e.g. regeneration done, salt refilled)</label><textarea id="fRem" rows="2" maxlength="300"></textarea>
       <button class="primary" type="submit">Save reading</button>
       <button class="link" type="button" id="logoutBtn" hidden>Log out</button>
+      <div class="msg" id="whoami"></div>
       <div class="msg" id="formMsg"></div>
       <div class="hint">Saving again for the same date and sample replaces the earlier entry, so mistakes can be corrected.</div>
     </form>
@@ -125,33 +140,43 @@ button.del{background:none;border:0;color:var(--alert);cursor:pointer;font-size:
 
 <script>
 var Store=(function(){
-  var key='',cb=null;
-  try{key=sessionStorage.getItem('wq_key')||''}catch(e){}
+  var token='',user=null,cb=null;
+  try{token=sessionStorage.getItem('wq_token')||'';user=JSON.parse(sessionStorage.getItem('wq_user')||'null')}catch(e){}
+  if(!token)user=null;
+  function save(){try{sessionStorage.setItem('wq_token',token);sessionStorage.setItem('wq_user',JSON.stringify(user))}catch(e){}}
+  function clear(){token='';user=null;try{sessionStorage.removeItem('wq_token');sessionStorage.removeItem('wq_user')}catch(e){}}
   function refresh(){
     fetch('api/readings',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('x');return r.json()})
       .then(function(l){cb(l)}).catch(function(){cb(null,'Could not load readings. Please check your connection and refresh.')});
   }
-  function hdrs(){return {'Content-Type':'application/json','X-Tech-Key':key}}
+  function hdrs(){return {'Content-Type':'application/json','X-Token':token}}
   function check(r){
-    if(r.status===401){key='';try{sessionStorage.removeItem('wq_key')}catch(e){}throw new Error('Session expired. Please log in again.')}
+    if(r.status===401){clear();throw new Error('Session expired. Please log in again.')}
     if(r.status===429)throw new Error('Too many attempts. Please try again in a few minutes.');
     return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j});
   }
   return {
     needsLogin:true,
-    note:'Only the society technician can add readings.',
+    note:'Only the manager and registered technicians can add readings.',
     init:function(f){cb=f;refresh();setInterval(refresh,120000)},
     afterChange:refresh,
-    canWriteNow:function(){return !!key},
-    login:function(pw){
-      return fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(function(r){
+    canWriteNow:function(){return !!token},
+    user:function(){return user},
+    login:function(name,pin){
+      return fetch('api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,pin:pin})}).then(function(r){
         if(r.status===429)throw new Error('Too many attempts. Please try again in a few minutes.');
-        if(r.ok){key=pw;try{sessionStorage.setItem('wq_key',pw)}catch(e){}return true}
-        return false});
+        return r.json().then(function(j){
+          if(r.ok){token=j.token;user={role:j.role,name:j.name};save();return user}
+          if(r.status===503)throw new Error(j.error);
+          return null});
+      });
     },
-    logout:function(){key='';try{sessionStorage.removeItem('wq_key')}catch(e){}},
+    logout:function(){fetch('api/logout',{method:'POST',headers:hdrs()}).catch(function(){});clear()},
     save:function(r){return fetch('api/readings',{method:'POST',headers:hdrs(),body:JSON.stringify(r)}).then(check)},
-    remove:function(id){return fetch('api/readings/'+encodeURIComponent(id),{method:'DELETE',headers:hdrs()}).then(check)}
+    remove:function(id){return fetch('api/readings/'+encodeURIComponent(id),{method:'DELETE',headers:hdrs()}).then(check)},
+    listTechs:function(){return fetch('api/technicians',{headers:hdrs(),cache:'no-store'}).then(check)},
+    addTech:function(name,pin){return fetch('api/technicians',{method:'POST',headers:hdrs(),body:JSON.stringify({name:name,pin:pin})}).then(check)},
+    removeTech:function(name){return fetch('api/technicians/'+encodeURIComponent(name),{method:'DELETE',headers:hdrs()}).then(check)}
   };
 })();
 
@@ -167,7 +192,7 @@ var LIMITS={
 };
 var STATUS_TXT={ok:'✓ Good',watch:'! Watch',alert:'✕ Action needed'};
 var RANK={ok:0,watch:1,alert:2};
-var state={readings:[],param:'ph',days:30,shown:15,loaded:false,canWrite:false};
+var state={readings:[],param:'ph',days:30,shown:15,loaded:false,canWrite:false,role:''};
 
 function pad(n){return String(n).padStart(2,'0')}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -254,7 +279,7 @@ function renderRows(){
         if(r.point==='after'&&LIMITS[p].status(r[p])!=='ok'){td.appendChild(document.createTextNode(' '+(LIMITS[p].status(r[p])==='alert'?'✕':'!')))}
         tr.appendChild(td)});
       var a=el('td');
-      if(state.canWrite){var x=el('button','del','Delete');x.type='button';x.onclick=function(){if(confirm('Delete this reading?'))Store.remove(r.id).then(function(){if(Store.afterChange)Store.afterChange()}).catch(function(e){$('#formMsg').className='msg err';$('#formMsg').textContent=String(e&&e.message||e)})};a.appendChild(x)}
+      if(state.canWrite&&state.role==='manager'){var x=el('button','del','Delete');x.type='button';x.onclick=function(){if(confirm('Delete this reading?'))Store.remove(r.id).then(function(){if(Store.afterChange)Store.afterChange()}).catch(function(e){$('#formMsg').className='msg err';$('#formMsg').textContent=String(e&&e.message||e)})};a.appendChild(x)}
       tr.appendChild(a);tb.appendChild(tr);
     })(s[i]);
   }
@@ -269,6 +294,14 @@ function renderTech(){
   $('#form').hidden=needLogin;
   $('#logoutBtn').hidden=!(Store.needsLogin&&state.canWrite);
   $('#techNote').textContent=Store.note||'';
+  var u=Store.user&&Store.user();
+  state.role=(state.canWrite&&u)?u.role:'';
+  $('#byBox').hidden=state.role==='technician';
+  $('#whoami').className='msg';
+  $('#whoami').textContent=u&&state.canWrite?('Logged in as '+u.name+(u.role==='manager'?' (manager)':'')):'';
+  $('#techTitle').textContent=state.canWrite?'Add a reading':'Manager / Technician login';
+  var mg=state.role==='manager';$('#mgrCard').hidden=!mg;
+  if(mg)loadTechs();
 }
 
 /* ---- events ---- */
@@ -282,13 +315,33 @@ try{$('#fBy').value=localStorage.getItem('wq_by')||''}catch(e){}
 
 $('#loginBtn').onclick=function(){
   var m=$('#loginMsg');m.className='msg';m.textContent='Checking…';
-  Store.login($('#pw').value).then(function(ok){
-    if(ok){state.canWrite=true;$('#pw').value='';m.textContent='';renderAll()}
-    else{m.className='msg err';m.textContent='Incorrect password.'}
+  Store.login($('#lname').value.trim(),$('#pw').value.trim()).then(function(u){
+    if(u){state.canWrite=true;$('#pw').value='';m.textContent='';renderAll()}
+    else{m.className='msg err';m.textContent='Incorrect name or PIN.'}
   }).catch(function(e){m.className='msg err';m.textContent=String(e&&e.message||e)});
 };
 $('#pw').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#loginBtn').click()}});
 $('#logoutBtn').onclick=function(){Store.logout();state.canWrite=false;renderAll()};
+
+function loadTechs(){
+  Store.listTechs().then(function(l){
+    var box=$('#techList');box.textContent='';
+    if(!l.length){box.textContent='No technicians added yet.';return}
+    l.forEach(function(t){
+      var row=el('div','',t.name+' ');
+      var b=el('button','del','Remove');b.type='button';
+      b.onclick=function(){if(confirm('Remove '+t.name+'?'))Store.removeTech(t.name).then(loadTechs).catch(function(e){$('#mgrMsg').className='msg err';$('#mgrMsg').textContent=String(e.message||e)})};
+      row.appendChild(b);box.appendChild(row);
+    });
+  }).catch(function(e){$('#techList').textContent=String(e&&e.message||e)});
+}
+$('#addTechBtn').onclick=function(){
+  var m=$('#mgrMsg');m.className='msg';m.textContent='';
+  var n=$('#tName').value.trim(),p=$('#tPin').value.trim();
+  if(!n||!/^\d{4,8}$/.test(p)){m.className='msg err';m.textContent='Enter a name and a PIN of 4 to 8 digits.';return}
+  Store.addTech(n,p).then(function(){m.className='msg good';m.textContent='Saved '+n+'. They log in with this name and PIN.';$('#tName').value='';$('#tPin').value='';loadTechs()})
+    .catch(function(e){m.className='msg err';m.textContent=String(e&&e.message||e)});
+};
 
 $('#form').addEventListener('submit',function(e){
   e.preventDefault();
@@ -297,8 +350,8 @@ $('#form').addEventListener('submit',function(e){
   if(!date||isNaN(ph)||isNaN(tds)||isNaN(hd)){m.className='msg err';m.textContent='Please fill date, pH, TDS and hardness.';return}
   if(ph<0||ph>14){m.className='msg err';m.textContent='pH must be between 0 and 14.';return}
   if(date>todayStr()){m.className='msg err';m.textContent='Date cannot be in the future.';return}
-  var r={id:date+'_'+point,date:date,point:point,ph:ph,tds:tds,hardness:hd,by:$('#fBy').value.trim(),remarks:$('#fRem').value.trim(),ts:new Date().toISOString()};
-  try{localStorage.setItem('wq_by',r.by)}catch(e){}
+  var r={id:date+'_'+point,date:date,point:point,ph:ph,tds:tds,hardness:hd,by:state.role==='technician'?'':$('#fBy').value.trim(),remarks:$('#fRem').value.trim(),ts:new Date().toISOString()};
+  try{if(r.by)localStorage.setItem('wq_by',r.by)}catch(e){}
   m.textContent='Saving…';
   Store.save(r).then(function(){
     m.className='msg good';m.textContent='Saved for '+fmtDate(date)+' ('+(point==='after'?'after':'before')+' softener).';
